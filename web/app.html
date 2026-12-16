@@ -1,0 +1,806 @@
+<title>はい・いいえ フローチャート作成ツール</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #f3f5f7; --card: #ffffff; --ink: #1f2328; --sub: #59636e; --line: #d0d7de;
+    --accent: #1d6a84; --accent-ink: #ffffff; --yes: #2f7d32; --no: #b4470f; --hl: #f0b400;
+  }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font-family: "Meiryo UI", Meiryo, "BIZ UDPGothic", "Yu Gothic", system-ui, sans-serif; font-size: 15px; line-height: 1.5; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px 12px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .eg { background: #eef6f8; border: 1px solid #c6e0e7; border-radius: 8px; padding: 8px 12px; font-size: 14px; }
+  .eg b { color: var(--accent); margin-right: .5em; }
+  main { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(420px, 1.2fr); gap: 16px; padding: 16px 20px 48px; align-items: start; }
+  #right { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 16px; }
+  @media (max-width: 920px) {
+    main { grid-template-columns: 1fr; padding: 12px 16px 40px; }
+    #right { position: static; }
+  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+  .step-h { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: bold; margin-bottom: 4px; flex-wrap: wrap; }
+  .step-h .sp { flex: 1; }
+  .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; flex: none; }
+  .hint { color: var(--sub); font-size: 13px; margin: 0 0 10px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 3px 10px; }
+  button:hover { background: #f0f3f6; }
+  button.ghost { font-size: 13px; font-weight: normal; padding: 2px 10px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: bold; padding: 8px 22px; font-size: 16px; }
+  button.primary:hover { background: #17576c; }
+  input[type=text], select { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: #fff; min-width: 0; }
+  input[type=text]:focus, select:focus { outline: 2px solid #8cc3d4; outline-offset: 0; border-color: var(--accent); }
+
+  /* 1. 流れを書く */
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .item { display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row select.kind { flex: none; width: 8.2em; padding-left: 4px; }
+  .row .txt, .row .to { flex: 1; }
+  .row button { flex: none; padding: 3px 0; width: 2.1em; }
+  .row.k-ask .kind { background: #fff6d6; }
+  .row.k-term .kind { background: #e6f0fa; }
+  .row.k-back .kind { background: #f1f1f1; }
+  .row.hl .txt, .row.hl .to, .row.hl .kind { outline: 3px solid var(--hl); }
+  .branches { margin-left: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .branch { border-left: 4px solid; padding: 2px 0 6px 10px; }
+  .branch.yes { border-color: var(--yes); }
+  .branch.no { border-color: var(--no); }
+  .blabel { font-size: 13px; font-weight: bold; margin-bottom: 4px; }
+  .branch.yes > .blabel { color: var(--yes); }
+  .branch.no > .blabel { color: var(--no); }
+  .empty { color: #8b949e; font-size: 13px; }
+  .addEnd { align-self: flex-start; font-size: 13px; padding: 1px 10px; color: var(--sub); }
+
+  /* 2. 図 */
+  #paperWrap { background: #e4e8ec; border-radius: 8px; padding: 12px; display: flex; justify-content: center; }
+  #paper { width: 100%; display: flex; justify-content: center; }
+  #paper svg { display: block; aspect-ratio: var(--ar); height: auto; width: min(100%, calc(max(300px, 100vh - 380px) * var(--ar))); box-shadow: 0 1px 4px rgba(0,0,0,.25); background: #fff; }
+  #paper .nd { cursor: pointer; }
+  #paper .nd:hover > :first-child { stroke: var(--hl); stroke-width: 2.5; }
+  #paper .none { color: var(--sub); padding: 40px 0; }
+  #msgs { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; color: #9a3412; }
+  #msgs li::before { content: "⚠ "; }
+
+  /* 3. 保存 */
+  .saveRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .saveRow input { flex: 1 1 14em; padding: 8px 10px; }
+  #paperName { color: var(--sub); font-size: 13px; font-weight: normal; }
+
+  .menu { position: absolute; z-index: 10; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.15); padding: 4px; display: flex; flex-direction: column; min-width: 9em; }
+  .menu[hidden] { display: none; }
+  .menu button { border: 0; text-align: left; padding: 6px 10px; border-radius: 5px; }
+  .menu button.danger { color: #b42318; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1f2328; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; max-width: calc(100% - 32px); z-index: 20; }
+  #toast[hidden] { display: none; }
+  footer { color: var(--sub); font-size: 12px; text-align: right; padding: 0 20px 20px; margin-top: -32px; }
+</style>
+
+<header>
+  <h1>はい・いいえ フローチャート作成ツール</h1>
+  <div class="eg"><b>たとえば</b>「社内照査はOK？」→ はい：報告書を提出する ／ いいえ：修正して、もう一度 照査へ。<br>こんなふうに「はい」「いいえ」で分かれる流れの図を作って、PowerPoint に保存できます。</div>
+</header>
+
+<main>
+  <section class="card" id="left">
+    <div class="step-h"><span class="num">1</span>流れを書く<span class="sp"></span>
+      <button type="button" class="ghost" id="btnSample">見本を入れる</button>
+      <button type="button" class="ghost" id="btnClear">白紙にする</button>
+    </div>
+    <p class="hint">上から順に 1 つずつ書きます（Enter で次の行が増えます）。<br>
+      種類を「◇ 質問」にすると、その下に「はい」「いいえ」の欄ができます。「↩ もどる」は前の手順へもどる矢印です。</p>
+    <div id="editor"></div>
+  </section>
+
+  <div id="right">
+    <section class="card">
+      <div class="step-h"><span class="num">2</span>図を確かめる</div>
+      <p class="hint">「はい」は下へ、「いいえ」は右へ のびます。図の四角をクリックすると、左のその行へ移ります。</p>
+      <div id="paperWrap"><div id="paper"></div></div>
+      <ul id="msgs"></ul>
+    </section>
+    <section class="card saveCard">
+      <div class="step-h"><span class="num">3</span>PowerPoint に保存<span class="sp"></span><span id="paperName"></span></div>
+      <div class="saveRow">
+        <input type="text" id="title" placeholder="タイトル（なくてもかまいません）　例）成果品提出までの流れ" aria-label="タイトル">
+        <button type="button" class="primary" id="btnSave">PowerPoint に保存</button>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>v1.0.0</footer>
+
+<div class="menu" id="menu" hidden>
+  <button type="button" data-m="before">上に 1 つ足す</button>
+  <button type="button" data-m="up">上へ動かす</button>
+  <button type="button" data-m="down">下へ動かす</button>
+  <button type="button" data-m="del" class="danger">消す</button>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+"use strict";
+const TEMPLATE = __PPTX_TEMPLATE__;
+const FONT = "Meiryo UI";
+const CSS_FONT = '"Meiryo UI", Meiryo, "BIZ UDPGothic", "Yu Gothic", sans-serif';
+const YES = "はい", NO = "いいえ";
+// 色（PowerPoint と画面で同じ）
+const COL = { line: "404040", text: "1F1F1F", do: "FFFFFF", ask: "FFF2CC", term: "DDEBF7" };
+// 大きさ（pt、用紙に合わせて最後に拡大・縮小する）
+const A = { fs: 11, lh: 1.3, lfs: 9.5, V: 26, H: 34, lane: 14, padX: 10, padY: 7, m: 30 };
+const PAPERS = [
+  { name: "A4 縦", w: 595.3, h: 841.9 }, { name: "A4 横", w: 841.9, h: 595.3 },
+  { name: "A3 縦", w: 841.9, h: 1190.6 }, { name: "A3 横", w: 1190.6, h: 841.9 },
+];
+const KINDS = [["do", "□ 作業"], ["ask", "◇ 質問"], ["term", "○ 開始・終了"], ["back", "↩ もどる"]];
+const PLACEHOLDER = { do: "例）図面を作る", ask: "例）照査はOK？", term: "例）開始、終了" };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const xesc = s => esc(String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ""));
+const clean = s => String(s || "").replace(/\s+/g, " ").trim();
+const f1 = v => (Math.round(v * 10) / 10).toString();
+const short = (s, n = 14) => { const t = clean(s); return t.length > n ? t.slice(0, n) + "…" : t; };
+
+// ---------- データ ----------
+// 手順 = { id, kind: do|ask|term|back, text, yes: [], no: [], to }
+// 質問（ask）の yes・no に、それぞれの枝の手順が入る。もどる（back）は to の手順へ矢印を引く
+const uid = () => Math.random().toString(36).slice(2, 9);
+const mk = (kind, text = "", to = "") => ({ id: uid(), kind, text, yes: [], no: [], to });
+let doc;
+
+function sampleDoc() {
+  const q1n = mk("ask", "発注者から借りられる？");
+  q1n.yes = [mk("do", "貸与を依頼する")];
+  q1n.no = [mk("do", "現地調査で補う")];
+  const q1 = mk("ask", "資料はそろっている？");
+  q1.no = [q1n];
+  const q2 = mk("ask", "社内照査はOK？");
+  q2.no = [mk("do", "修正する"), mk("back", "", q2.id)];
+  return { title: "", steps: [mk("term", "開始"), mk("do", "資料を集める"), q1, mk("do", "図面・資料を作る"), q2, mk("do", "報告書を提出する"), mk("term", "終了")] };
+}
+const blankDoc = () => ({ title: "", steps: [mk("term", "開始"), mk("do", ""), mk("term", "終了")] });
+
+function normalize(d) {
+  const fix = seq => (Array.isArray(seq) ? seq : []).filter(s => s && typeof s === "object").map(s => ({
+    id: typeof s.id === "string" && s.id ? s.id : uid(),
+    kind: KINDS.some(k => k[0] === s.kind) ? s.kind : "do",
+    text: typeof s.text === "string" ? s.text : "",
+    yes: fix(s.yes), no: fix(s.no), to: typeof s.to === "string" ? s.to : "",
+  }));
+  return { title: typeof d.title === "string" ? d.title : "", steps: fix(d.steps) };
+}
+const KEY = "yesno-flowchart-v1";
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(doc)); } catch (e) { /* 保存できなくても動く */ } }
+function loadLocal() {
+  try {
+    const t = localStorage.getItem(KEY);
+    if (t) { const d = JSON.parse(t); if (d && Array.isArray(d.steps)) return normalize(d); }
+  } catch (e) { /* 読めなければ見本から */ }
+  return null;
+}
+
+// 見えている手順を上から順に（種類を変えて隠れた枝の中は数えない）
+function eachStep(seq, fn) {
+  for (const s of seq) { fn(s); if (s.kind === "ask") { eachStep(s.yes, fn); eachStep(s.no, fn); } }
+}
+function findLoc(id, seq = doc.steps) {
+  for (let i = 0; i < seq.length; i++) {
+    const s = seq[i];
+    if (s.id === id) return { seq, i, s };
+    if (s.kind === "ask") { const r = findLoc(id, s.yes) || findLoc(id, s.no); if (r) return r; }
+  }
+  return null;
+}
+function seqOf(key) {
+  if (key === "top") return doc.steps;
+  const [id, which] = key.split("|");
+  const r = findLoc(id);
+  return r ? r.s[which] : null;
+}
+
+// ---------- 文字の幅と折り返し ----------
+const NO_START = "、。，．）」』】〕！？!?・ーぁぃぅぇぉっゃゅょァィゥェォッャュョ),.:;";
+const NO_END = "（「『【〔(";
+function cw(ch) {
+  const c = ch.codePointAt(0);
+  if (c < 0x80) return ch === " " ? 0.3 : /[A-Z]/.test(ch) ? 0.66 : /[a-z]/.test(ch) ? 0.54 : 0.58;
+  if (c >= 0xFF61 && c <= 0xFF9F) return 0.55;
+  return 1;
+}
+const textW = s => { let w = 0; for (const ch of s) w += cw(ch); return w; };
+// 区切りやすさ：「、」のあと ＞ 「資料は」「発注者から」のような助詞のあと ＞ そのほか。英数字の途中はさける
+const isKanjiKana = ch => /[一-鿿々゠-ヿＡ-Ｚａ-ｚ）」』]/.test(ch || "");
+function breakScore(chars, cut) {
+  const p = chars[cut - 1], q = chars[cut], p2 = (chars[cut - 2] || "") + p;
+  if ("、。，．・ 　".includes(p)) return 3;
+  if (/^(から|まで|より|ので|には|では|とは|へは|ても)$/.test(p2)) return 2;
+  if ("はがをにでとへもや".includes(p) && isKanjiKana(chars[cut - 2])) return 2;
+  if (/[A-Za-z0-9]/.test(p) && /[A-Za-z0-9]/.test(q)) return -3;
+  if (/[ぁ-ゟ]/.test(p) && /[一-鿿]/.test(q)) return 1;
+  return 0;
+}
+// 行の長さがだいたいそろい、言葉の切れ目で分かれるように折り返す（maxEm は 1 行の最大の幅）
+function wrap(text, maxEm) {
+  const chars = Array.from(text), lines = [];
+  let start = 0;
+  while (start < chars.length) {
+    let rest = 0;
+    for (let j = start; j < chars.length; j++) rest += cw(chars[j]);
+    if (rest <= maxEm) { lines.push(chars.slice(start).join("")); break; }
+    const target = rest / Math.ceil(rest / maxEm);
+    let w = 0, best = -1, bestScore = -Infinity;
+    for (let j = start; j < chars.length - 1; j++) {
+      w += cw(chars[j]);
+      if (w > maxEm) break;
+      const cut = j + 1;
+      if (NO_START.includes(chars[cut]) || NO_END.includes(chars[j])) continue;
+      const sc = breakScore(chars, cut) - (Math.abs(w - target) / Math.max(target, 1)) * 4;
+      if (sc > bestScore) { bestScore = sc; best = cut; }
+    }
+    if (best < 0) {   // 禁則で切れる所がないときは、入るだけ入れて切る
+      w = 0; best = start;
+      while (best < chars.length && w + cw(chars[best]) <= maxEm) w += cw(chars[best++]);
+      best = Math.max(best, start + 1);
+    }
+    lines.push(chars.slice(start, best).join(""));
+    start = best;
+  }
+  return lines;
+}
+
+// ---------- 図の組み立て ----------
+// 「はい」は下へ、「いいえ」は右へ。枝の最後は質問の次の手順へ合流する。
+// 1) 大きさを下から測る → 2) 上から置く → 3) 矢印を引く → 4) もどる矢印の通り道を決める → 5) 用紙に合わせる
+function nodeSize(s) {
+  const t = clean(s.text), fs = A.fs;
+  const fit = maxEm => {
+    const lines = t ? wrap(t, maxEm) : [];
+    return { lines, tw: Math.max(0, ...lines.map(textW)) * fs, th: lines.length * fs * A.lh };
+  };
+  if (s.kind === "ask") { const f = fit(8); return { lines: f.lines, w: Math.max(140, 2 * f.tw + 26), h: Math.max(62, 2 * f.th + 20) }; }
+  if (s.kind === "term") { const f = fit(12); const h = Math.max(30, f.th + 2 * A.padY); return { lines: f.lines, w: Math.max(100, f.tw + h + 12), h }; }
+  const f = fit(14);
+  return { lines: f.lines, w: Math.max(124, f.tw + 2 * A.padX + 6), h: Math.max(34, f.th + 2 * A.padY) };
+}
+
+function sizeSeq(seq, M) {
+  let L = 0, R = 0, Hh = 0, n = 0;
+  for (const s of seq) {
+    if (s.kind === "back") continue;
+    const z = sizeStep(s, M);
+    L = Math.max(L, z.L); R = Math.max(R, z.R);
+    Hh += (n ? A.V : 0) + z.Hh; n++;
+  }
+  return { L, R, Hh, n };
+}
+function sizeStep(s, M) {
+  const d = nodeSize(s);
+  let z;
+  if (s.kind !== "ask") z = { d, L: d.w / 2, R: d.w / 2, Hh: d.h };
+  else {
+    const Y = sizeSeq(s.yes, M), N = sizeSeq(s.no, M);
+    const lab = textW(NO) * A.lfs + 16;
+    const yesR = Y.n ? Y.R : 0;
+    // 「いいえ」の列は「はい」の列とぶつからない所まで右へ
+    const noOff = N.n ? Math.max(d.w / 2 + lab, yesR + A.H + N.L) : Math.max(d.w / 2 + lab * 0.8, yesR + A.H * 0.6);
+    z = { d, noOff, L: Math.max(d.w / 2, Y.L), R: noOff + (N.n ? N.R : 0), Hh: d.h + (Y.n || N.n ? A.V + Math.max(Y.Hh, N.Hh) : 0) };
+  }
+  M.set(s.id, z);
+  return z;
+}
+
+function placeSeq(seq, x, y, M, P) {
+  let first = true;
+  for (const s of seq) {
+    if (s.kind === "back") continue;
+    if (!first) y += A.V;
+    first = false;
+    const z = M.get(s.id), d = z.d;
+    const n = { id: s.id, kind: s.kind, lines: d.lines, w: d.w, h: d.h, x, y: y + d.h / 2, top: y, bottom: y + d.h };
+    P.nodes.push(n); P.byId.set(s.id, n);
+    if (s.kind === "ask") {
+      n.noX = x + z.noOff;
+      placeSeq(s.yes, x, y + d.h + A.V, M, P);
+      placeSeq(s.no, x + z.noOff, y + d.h + A.V, M, P);
+    }
+    y += z.Hh;
+  }
+}
+
+// 次に進む先：{ step } か { back }（もどる）か、なし（null）
+const nextOf = (seq, i, outer) => (i + 1 < seq.length ? (seq[i + 1].kind === "back" ? { back: seq[i + 1] } : { step: seq[i + 1] }) : outer);
+
+function walkSeq(seq, outer, P) {
+  seq.forEach((s, i) => {
+    if (s.kind === "back") return;
+    const c = nextOf(seq, i, outer), n = P.byId.get(s.id);
+    if (s.kind !== "ask") {
+      if (s.kind === "term" && i === seq.length - 1) return;   // 枝の最後の「終了」はそこで終わる
+      if (c) toNext(P, n, c, "auto", null);
+      return;
+    }
+    exitOf(P, n, s, "yes", c);
+    exitOf(P, n, s, "no", c);
+    walkSeq(s.yes, c, P);
+    walkSeq(s.no, c, P);
+  });
+}
+function exitOf(P, n, s, which, c) {
+  const first = s[which][0];
+  const t = first ? (first.kind === "back" ? { back: first } : { step: first }) : c;
+  const word = which === "yes" ? YES : NO;
+  if (!t) { P.msgs.push(`◇「${short(s.text)}」の「${word}」の先がありません。下に手順を足すか、「↩ もどる」を入れてください。`); return; }
+  if (t.back) { toNext(P, n, t, which === "yes" ? "left" : "right", word); return; }
+  const b = P.byId.get(t.step.id);
+  if (which === "yes") { addLabel(P, n, "bottom", word); flow(P, n, b); return; }
+  addLabel(P, n, "right", word);
+  const S = [n.x + n.w / 2, n.y], E = [b.x, b.top];
+  if (first) P.edges.push({ route: "h2", S, E, from: [n.id, 3], to: [b.id, 0] });
+  else P.edges.push({ route: "j4", S, E, lx: n.noX, gy: b.top - A.V / 2, from: [n.id, 3], to: [b.id, 0] });
+}
+function toNext(P, n, c, side, word) {
+  if (c.step) { flow(P, n, P.byId.get(c.step.id)); return; }
+  const tgt = c.back.to ? P.byId.get(c.back.to) : null;
+  if (!tgt) { P.msgs.push("「↩ もどる」の行き先をえらんでください。"); return; }
+  if (word) addLabel(P, n, side, word);
+  P.loops.push({ n, side, tgt });
+}
+function flow(P, a, b) {
+  const S = [a.x, a.bottom], E = [b.x, b.top];
+  if (Math.abs(S[0] - E[0]) < 0.5) P.edges.push({ route: "straight", S, E, from: [a.id, 2], to: [b.id, 0] });
+  else P.edges.push({ route: "v3", S, E, my: b.top - A.V / 2, from: [a.id, 2], to: [b.id, 0] });
+}
+function addLabel(P, n, at, word) {
+  const w = textW(word) * A.lfs + 2, h = A.lfs * 1.3;
+  const l = at === "bottom" ? { x: n.x + 5, y: n.bottom + 1, align: "l" }
+    : at === "right" ? { x: n.x + n.w / 2 + 5, y: n.y - h - 1, align: "l" }
+    : { x: n.x - n.w / 2 - 5 - w, y: n.y - h - 1, align: "r" };
+  P.labels.push(Object.assign(l, { text: word, w, h, owner: n.id }));
+}
+function ptsOf(e) {
+  const { S, E } = e;
+  if (e.route === "h2") return [S, [E[0], S[1]], E];
+  if (e.route === "v3") return [S, [S[0], e.my], [E[0], e.my], E];
+  if (e.route === "j4") return [S, [e.lx, S[1]], [e.lx, e.gy], [E[0], e.gy], E];
+  return [S, E];
+}
+// もどる矢印：横に出て、ほかの図形より外側を通り、行き先の上から入る
+function routeLoops(P) {
+  const obs = [];   // [左, 右, 上, 下]
+  for (const n of P.nodes) obs.push([n.x - n.w / 2, n.x + n.w / 2, n.top, n.bottom]);
+  for (const l of P.labels) obs.push([l.x, l.x + l.w, l.y, l.y + l.h]);
+  for (const e of P.edges) {
+    const p = ptsOf(e);
+    for (let i = 1; i < p.length; i++) obs.push([Math.min(p[i - 1][0], p[i][0]), Math.max(p[i - 1][0], p[i][0]), Math.min(p[i - 1][1], p[i][1]), Math.max(p[i - 1][1], p[i][1])]);
+  }
+  const items = P.loops.map(({ n, tgt, side }) => {
+    if (side === "auto") {
+      // 四角の横に何もないほうから出す（右が先）
+      const inRow = o => o[3] > n.top + 0.5 && o[2] < n.bottom - 0.5;
+      const right = obs.some(o => inRow(o) && o[0] > n.x + n.w / 2 + 0.5);
+      const left = obs.some(o => inRow(o) && o[1] < n.x - n.w / 2 - 0.5);
+      side = !right ? "right" : !left ? "left" : "right";
+    }
+    const S = [n.x + (side === "left" ? -1 : 1) * n.w / 2, n.y], gy = tgt.top - A.V / 2;
+    return { n, tgt, side, S, E: [tgt.x, tgt.top], gy, span: Math.abs(S[1] - gy) };
+  }).sort((a, b) => a.span - b.span);
+  for (const it of items) {
+    const lo = Math.min(it.S[1], it.gy), hi = Math.max(it.S[1], it.gy);
+    const hit = o => o[3] >= lo - 0.5 && o[2] <= hi + 0.5;
+    let lx;
+    if (it.side === "right") { lx = Math.max(it.S[0], it.E[0]); for (const o of obs) if (hit(o)) lx = Math.max(lx, o[1]); lx += A.lane; }
+    else { lx = Math.min(it.S[0], it.E[0]); for (const o of obs) if (hit(o)) lx = Math.min(lx, o[0]); lx -= A.lane; }
+    obs.push([lx, lx, lo, hi]);
+    P.edges.push({ route: "j4", S: it.S, E: it.E, lx, gy: it.gy, from: [it.n.id, it.side === "left" ? 1 : 3], to: [it.tgt.id, 0] });
+  }
+}
+
+function buildLayout(d) {
+  const M = new Map();
+  const P = { nodes: [], byId: new Map(), edges: [], labels: [], loops: [], msgs: [] };
+  sizeSeq(d.steps, M);
+  placeSeq(d.steps, 0, 0, M, P);
+  walkSeq(d.steps, null, P);
+  routeLoops(P);
+  const title = clean(d.title);
+  const msgs = [...new Set(P.msgs)];
+  if (!P.nodes.length) return { empty: true, W: PAPERS[0].w, H: PAPERS[0].h, paper: PAPERS[0].name, nodes: [], labels: [], edges: [], msgs, title };
+
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  const grow = (ax, ay, bx, by) => { x1 = Math.min(x1, ax); y1 = Math.min(y1, ay); x2 = Math.max(x2, bx); y2 = Math.max(y2, by); };
+  for (const n of P.nodes) grow(n.x - n.w / 2, n.top, n.x + n.w / 2, n.bottom);
+  for (const l of P.labels) grow(l.x, l.y, l.x + l.w, l.y + l.h);
+  for (const e of P.edges) for (const p of ptsOf(e)) grow(p[0], p[1], p[0], p[1]);
+  const bw = x2 - x1, bh = y2 - y1, titleH = title ? 34 : 0;
+  // 用紙：A4 の縦・横で大きく描けるほう。小さくなりすぎるときは A3
+  const fitK = p => Math.min((p.w - 2 * A.m) / bw, (p.h - 2 * A.m - titleH) / bh);
+  const best = (a, b) => (Math.min(fitK(a), 1.25) >= Math.min(fitK(b), 1.25) ? a : b);   // 同じなら縦
+  let paper = best(PAPERS[0], PAPERS[1]);
+  if (fitK(paper) < 0.75) paper = best(PAPERS[2], PAPERS[3]);
+  const k = Math.min(fitK(paper), 1.25);
+  const ox = A.m + (paper.w - 2 * A.m - bw * k) / 2, oy = A.m + titleH;
+  const tx = x => ox + (x - x1) * k, ty = y => oy + (y - y1) * k;
+  const tp = p => [tx(p[0]), ty(p[1])];
+  return {
+    W: paper.w, H: paper.h, paper: paper.name, k, title, msgs,
+    nodes: P.nodes.map(n => ({ id: n.id, kind: n.kind, lines: n.lines, x: tx(n.x), y: ty(n.y), w: n.w * k, h: n.h * k, fs: A.fs * k })),
+    labels: P.labels.map(l => ({ text: l.text, align: l.align, owner: l.owner, x: tx(l.x), y: ty(l.y), w: l.w * k, h: l.h * k, fs: A.lfs * k })),
+    edges: P.edges.map(e => Object.assign({}, e, { S: tp(e.S), E: tp(e.E), my: e.my !== undefined ? ty(e.my) : undefined, lx: e.lx !== undefined ? tx(e.lx) : undefined, gy: e.gy !== undefined ? ty(e.gy) : undefined })),
+  };
+}
+
+// ---------- 画面の図（SVG） ----------
+function svgOf(L) {
+  const o = [];
+  o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f1(L.W)} ${f1(L.H)}" style="--ar:${(L.W / L.H).toFixed(4)}" font-family='${CSS_FONT}'>`);
+  const aw = Math.max(5, 7 * (L.k || 1));
+  o.push(`<defs><marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="${f1(aw)}" markerHeight="${f1(aw)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#${COL.line}"/></marker></defs>`);
+  o.push(`<rect width="${f1(L.W)}" height="${f1(L.H)}" fill="#fff"/>`);
+  if (L.title) o.push(`<text x="${A.m}" y="${A.m + 16}" font-size="16" font-weight="bold" fill="#${COL.text}">${esc(L.title)}</text>`);
+  for (const e of L.edges) o.push(`<polyline points="${ptsOf(e).map(p => f1(p[0]) + "," + f1(p[1])).join(" ")}" fill="none" stroke="#${COL.line}" stroke-width="1" marker-end="url(#ah)"/>`);
+  for (const n of L.nodes) {
+    const x = n.x - n.w / 2, y = n.y - n.h / 2;
+    const look = `fill="#${COL[n.kind]}" stroke="#${COL.line}" stroke-width="1"`;
+    const shape = n.kind === "ask" ? `<polygon points="${f1(n.x)},${f1(y)} ${f1(n.x + n.w / 2)},${f1(n.y)} ${f1(n.x)},${f1(y + n.h)} ${f1(x)},${f1(n.y)}" ${look}/>`
+      : `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(n.w)}" height="${f1(n.h)}"${n.kind === "term" ? ` rx="${f1(n.h / 2)}"` : ""} ${look}/>`;
+    const lh = n.fs * A.lh, top = n.y - (n.lines.length * lh) / 2;
+    const text = n.lines.map((t, i) => `<text x="${f1(n.x)}" y="${f1(top + (i + 0.5) * lh + n.fs * 0.36)}" font-size="${f1(n.fs)}" text-anchor="middle" fill="#${COL.text}">${esc(t)}</text>`).join("");
+    o.push(`<g class="nd" data-id="${n.id}">${shape}${text}</g>`);
+  }
+  for (const l of L.labels) {
+    const x = l.align === "r" ? l.x + l.w : l.x;
+    o.push(`<text x="${f1(x)}" y="${f1(l.y + l.h / 2 + l.fs * 0.36)}" font-size="${f1(l.fs)}" text-anchor="${l.align === "r" ? "end" : "start"}" fill="#${COL.text}">${esc(l.text)}</text>`);
+  }
+  o.push(`</svg>`);
+  return o.join("");
+}
+
+// ---------- PowerPoint（.pptx） ----------
+const EMU = v => Math.round(v * 12700);
+const runPr = (fs, tag = "a:rPr", extra = "") =>
+  `<${tag} lang="ja-JP" altLang="en-US" sz="${Math.round(fs * 100)}"${extra} dirty="0"><a:solidFill><a:srgbClr val="${COL.text}"/></a:solidFill><a:latin typeface="${FONT}"/><a:ea typeface="${FONT}"/></${tag}>`;
+const runXml = (text, fs, extra = "") => `<a:r>${runPr(fs, "a:rPr", extra)}<a:t>${xesc(text)}</a:t></a:r>`;
+const xfrm = (x, y, w, h, attrs = "") =>
+  `<a:xfrm${attrs}><a:off x="${EMU(x)}" y="${EMU(y)}"/><a:ext cx="${Math.max(0, EMU(w))}" cy="${Math.max(0, EMU(h))}"/></a:xfrm>`;
+const lnXml = (arrow) =>
+  `<a:ln w="${EMU(1)}"><a:solidFill><a:srgbClr val="${COL.line}"/></a:solidFill>${arrow ? '<a:tailEnd type="triangle" w="med" len="med"/>' : ""}</a:ln>`;
+const flips = (h, v, rot) => `${rot ? ` rot="${rot}"` : ""}${h ? ' flipH="1"' : ""}${v ? ' flipV="1"' : ""}`;
+const adj = (name, v) => `<a:gd name="${name}" fmla="val ${Math.round(v * 100000)}"/>`;
+
+function slideXml(L) {
+  let id = 2;
+  const out = [], sid = new Map();
+  const GEOM = { do: "flowChartProcess", ask: "flowChartDecision", term: "flowChartTerminator" };
+  const NAME = { do: "作業", ask: "質問", term: "開始・終了" };
+  // ひし形は中の半分の幅に文字が入る（はみ出さないよう余白なし）
+  const ins = n => (n.kind === "ask" ? 0 : 2);
+  const shapeXml = n => {
+    sid.set(n.id, id);
+    const lines = n.lines.length ? n.lines : [""];
+    const paras = lines.map(t => `<a:p><a:pPr algn="ctr"><a:lnSpc><a:spcPts val="${Math.round(n.fs * A.lh * 100)}"/></a:lnSpc></a:pPr>${t ? runXml(t, n.fs) : ""}${runPr(n.fs, "a:endParaRPr")}</a:p>`).join("");
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${NAME[n.kind]} ${id++}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+      `<p:spPr>${xfrm(n.x - n.w / 2, n.y - n.h / 2, n.w, n.h)}<a:prstGeom prst="${GEOM[n.kind]}"><a:avLst/></a:prstGeom>` +
+      `<a:solidFill><a:srgbClr val="${COL[n.kind]}"/></a:solidFill>${lnXml(false)}</p:spPr>` +
+      `<p:txBody><a:bodyPr wrap="square" lIns="${EMU(ins(n))}" tIns="0" rIns="${EMU(ins(n))}" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp>`;
+  };
+  const labelXml = l =>
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${l.text} ${id++}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(l.x, l.y, l.w, l.h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
+    `<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="${l.align}"/>${runXml(l.text, l.fs)}</a:p></p:txBody></p:sp>`;
+  const group = (name, parts, x1, y1, x2, y2) => {
+    const off = `<a:off x="${EMU(x1)}" y="${EMU(y1)}"/><a:ext cx="${EMU(x2 - x1)}" cy="${EMU(y2 - y1)}"/>`;
+    return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id++}" name="${xesc(name)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+      `<p:grpSpPr><a:xfrm>${off}${off.replace("a:off", "a:chOff").replace("a:ext", "a:chExt")}</a:xfrm></p:grpSpPr>${parts.join("")}</p:grpSp>`;
+  };
+
+  for (const n of L.nodes) {
+    const labs = L.labels.filter(l => l.owner === n.id);
+    if (!labs.length) { out.push(shapeXml(n)); continue; }
+    // 質問のひし形と「はい」「いいえ」の文字を 1 つにまとめる（動かすと一緒に動く）
+    const parts = [shapeXml(n)];
+    let x1 = n.x - n.w / 2, y1 = n.y - n.h / 2, x2 = n.x + n.w / 2, y2 = n.y + n.h / 2;
+    for (const l of labs) { parts.push(labelXml(l)); x1 = Math.min(x1, l.x); y1 = Math.min(y1, l.y); x2 = Math.max(x2, l.x + l.w); y2 = Math.max(y2, l.y + l.h); }
+    out.push(group(`${NAME[n.kind]}（${short(n.lines.join(""), 20)}）`, parts, x1, y1, x2, y2));
+  }
+
+  // 矢印はすべて図形にくっつくコネクタ（接続点 0=上 1=左 2=下 3=右）
+  for (const e of L.edges) {
+    const [sx, sy] = e.S, [ex, ey] = e.E;
+    const W = Math.max(Math.abs(ex - sx), 0.01), H = Math.max(Math.abs(ey - sy), 0.01);
+    const x0 = Math.min(sx, ex), y0 = Math.min(sy, ey);
+    const down = ey > sy, leftward = ex < sx;
+    let prst, xf, av = "";
+    if (e.route === "straight") { prst = "straightConnector1"; xf = xfrm(x0, y0, Math.abs(ex - sx), Math.abs(ey - sy), flips(leftward, !down && ey !== sy)); }
+    else if (e.route === "h2") { prst = "bentConnector2"; xf = xfrm(x0, y0, W, H, flips(leftward, !down)); }
+    else if (e.route === "j4") {
+      prst = "bentConnector4"; xf = xfrm(x0, y0, W, H, flips(leftward, !down));
+      av = adj("adj1", (leftward ? sx - e.lx : e.lx - sx) / W) + adj("adj2", (!down ? sy - e.gy : e.gy - sy) / H);
+    } else {
+      // 縦から始まる形は、横から始まる形を 90° 回して作る
+      const cx = (sx + ex) / 2, cy = (sy + ey) / 2;
+      prst = "bentConnector3"; xf = xfrm(cx - H / 2, cy - W / 2, H, W, flips(!down, !leftward, 5400000));
+      av = adj("adj1", Math.abs(e.my - sy) / H);
+    }
+    const st = sid.get(e.from[0]), en = sid.get(e.to[0]);
+    out.push(`<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="矢印 ${id++}"/><p:cNvCxnSpPr>` +
+      `${st ? `<a:stCxn id="${st}" idx="${e.from[1]}"/>` : ""}${en ? `<a:endCxn id="${en}" idx="${e.to[1]}"/>` : ""}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>` +
+      `<p:spPr>${xf}<a:prstGeom prst="${prst}"><a:avLst>${av}</a:avLst></a:prstGeom><a:noFill/>${lnXml(true)}</p:spPr></p:cxnSp>`);
+  }
+
+  if (L.title) {
+    out.push(`<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="タイトル ${id++}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(A.m, A.m, L.W - A.m * 2, 24)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
+      `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="l"/>${runXml(L.title, 16, ' b="1"')}</a:p></p:txBody></p:sp>`);
+  }
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">` +
+    `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+    `<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>` +
+    `${out.join("")}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+}
+
+function pptxParts(L) {
+  const parts = Object.assign({}, TEMPLATE);
+  const cx = EMU(L.W), cy = EMU(L.H), kx = cx / 9144000, ky = cy / 6858000;
+  parts["ppt/presentation.xml"] = parts["ppt/presentation.xml"].replace(/<p:sldSz[^>]*\/>/, `<p:sldSz cx="${cx}" cy="${cy}"/>`);
+  for (const k of Object.keys(parts)) {
+    if (!/^ppt\/(slideMasters|slideLayouts)\/[^/]+\.xml$/.test(k)) continue;
+    parts[k] = parts[k].replace(/<a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/>/g,
+      (m, x, y, w, h) => `<a:off x="${Math.round(x * kx)}" y="${Math.round(y * ky)}"/><a:ext cx="${Math.round(w * kx)}" cy="${Math.round(h * ky)}"/>`);
+  }
+  parts["ppt/slides/slide1.xml"] = slideXml(L);
+  parts["ppt/slides/_rels/slide1.xml.rels"] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout7.xml"/></Relationships>`;
+  return parts;
+}
+
+// ---------- ZIP（無圧縮） ----------
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipBytes(files) {
+  const enc = new TextEncoder(), chunks = [], central = [];
+  let offset = 0;
+  const names = Object.keys(files).sort((a, b) => (a === "[Content_Types].xml" ? -1 : b === "[Content_Types].xml" ? 1 : 0));
+  for (const name of names) {
+    const data = enc.encode(files[name]), nb = enc.encode(name), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, 0, true); h.setUint16(12, 33, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(h.buffer), nb, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 33, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true);
+    c.setUint32(42, offset, true);
+    central.push(new Uint8Array(c.buffer), nb);
+    offset += 30 + nb.length + data.length;
+  }
+  const cdSize = central.reduce((s, a) => s + a.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, names.length, true); e.setUint16(10, names.length, true);
+  e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+  const all = chunks.concat(central, [new Uint8Array(e.buffer)]);
+  const out = new Uint8Array(all.reduce((s, a) => s + a.length, 0));
+  let p = 0; for (const a of all) { out.set(a, p); p += a.length; }
+  return out;
+}
+
+// ---------- 1. 流れを書く（入力欄） ----------
+const editor = $("editor"), menu = $("menu");
+let state = null, menuFor = null;
+
+function targetOptions() {
+  const o = [];
+  eachStep(doc.steps, s => { if (s.kind !== "back") o.push([s.id, `${s.kind === "ask" ? "◇" : s.kind === "term" ? "○" : "□"} ${short(s.text, 22) || "（名前なし）"}`]); });
+  return o;
+}
+const toOptions = (opts, sel) => `<option value="">行き先をえらぶ…</option>` + opts.map(([id, t]) => `<option value="${id}"${id === sel ? " selected" : ""}>${esc(t)}</option>`).join("");
+
+function itemHtml(s, opts) {
+  const kinds = KINDS.map(([k, t]) => `<option value="${k}"${k === s.kind ? " selected" : ""}>${t}</option>`).join("");
+  const field = s.kind === "back"
+    ? `<select class="to" aria-label="もどる先">${toOptions(opts, s.to)}</select>`
+    : `<input type="text" class="txt" value="${esc(s.text)}" placeholder="${PLACEHOLDER[s.kind]}" aria-label="名前">`;
+  let h = `<div class="item" data-id="${s.id}"><div class="row k-${s.kind}">` +
+    `<select class="kind" aria-label="種類">${kinds}</select>${field}` +
+    `<button type="button" class="add" title="この下に 1 つ足す" aria-label="この下に 1 つ足す">＋</button>` +
+    `<button type="button" class="more" title="動かす・消す" aria-label="動かす・消す">⋯</button></div>`;
+  if (s.kind === "ask") {
+    h += `<div class="branches">` +
+      `<div class="branch yes"><div class="blabel">はい のとき（下へ）</div>${listHtml(s.yes, opts, s.id + "|yes")}</div>` +
+      `<div class="branch no"><div class="blabel">いいえ のとき（右へ）</div>${listHtml(s.no, opts, s.id + "|no")}</div></div>`;
+  }
+  return h + `</div>`;
+}
+function listHtml(seq, opts, key) {
+  let h = `<div class="list">`;
+  for (const s of seq) h += itemHtml(s, opts);
+  if (!seq.length && key !== "top") h += `<div class="empty">空のときは、そのまま次の手順へ進みます</div>`;
+  return h + `<button type="button" class="addEnd" data-seq="${key}">＋ 足す</button></div>`;
+}
+function renderEditor() {
+  editor.innerHTML = listHtml(doc.steps, targetOptions(), "top");
+}
+function refreshTargets() {
+  const opts = targetOptions();
+  editor.querySelectorAll("select.to").forEach(sel => {
+    if (document.activeElement === sel) return;
+    const r = findLoc(sel.closest(".item").dataset.id);
+    if (r) sel.innerHTML = toOptions(opts, r.s.to);
+  });
+}
+function rowOf(id) { return editor.querySelector(`.item[data-id="${id}"] > .row`); }
+function focusStep(id, highlight) {
+  const row = rowOf(id);
+  if (!row) return;
+  const f = row.querySelector(".txt, .to");
+  if (f) { f.focus({ preventScroll: true }); if (f.select && highlight) f.select(); }
+  row.scrollIntoView({ block: "nearest", behavior: highlight ? "smooth" : "auto" });
+  if (highlight) { row.classList.add("hl"); setTimeout(() => row.classList.remove("hl"), 1200); }
+}
+
+let redrawTimer = 0, targetTimer = 0;
+function changed(structure) {
+  saveLocal();
+  if (structure) { renderEditor(); redraw(); return; }
+  clearTimeout(redrawTimer); redrawTimer = setTimeout(redraw, 120);
+  clearTimeout(targetTimer); targetTimer = setTimeout(refreshTargets, 400);
+}
+
+function insertAt(seq, i, focus = true) {
+  const s = mk("do");
+  seq.splice(i, 0, s);
+  changed(true);
+  if (focus) focusStep(s.id);
+  return s;
+}
+function removeStep(id) {
+  const r = findLoc(id);
+  if (!r) return;
+  const s = r.s;
+  if (s.kind === "ask" && (s.yes.length || s.no.length) && !confirm(`◇「${short(s.text) || "質問"}」を消すと、その「はい」「いいえ」の中の手順も消えます。よろしいですか？`)) return;
+  const fields = [...editor.querySelectorAll(".txt, .to")];
+  const idx = fields.indexOf(rowOf(id).querySelector(".txt, .to"));
+  r.seq.splice(r.i, 1);
+  changed(true);
+  const prev = editor.querySelectorAll(".txt, .to")[Math.max(0, idx - 1)];
+  if (prev) prev.focus();
+}
+function moveStep(id, dir) {
+  const r = findLoc(id);
+  const j = r.i + dir;
+  if (j < 0 || j >= r.seq.length) { toast(dir < 0 ? "いちばん上です。" : "いちばん下です。"); return; }
+  [r.seq[r.i], r.seq[j]] = [r.seq[j], r.seq[r.i]];
+  changed(true);
+  focusStep(id);
+}
+
+editor.addEventListener("input", e => {
+  if (!e.target.classList.contains("txt")) return;
+  const r = findLoc(e.target.closest(".item").dataset.id);
+  if (r) { r.s.text = e.target.value; changed(false); }
+});
+editor.addEventListener("change", e => {
+  const t = e.target, r = t.closest(".item") && findLoc(t.closest(".item").dataset.id);
+  if (!r) return;
+  if (t.classList.contains("kind")) {
+    r.s.kind = t.value;
+    changed(true);
+    const row = rowOf(r.s.id);
+    if (row) row.querySelector(".kind").focus();
+  } else if (t.classList.contains("to")) {
+    r.s.to = t.value;
+    changed(false);
+  }
+});
+editor.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.classList.contains("addEnd")) { const seq = seqOf(b.dataset.seq); if (seq) insertAt(seq, seq.length); return; }
+  const id = b.closest(".item") && b.closest(".item").dataset.id;
+  if (!id) return;
+  if (b.classList.contains("add")) { const r = findLoc(id); insertAt(r.seq, r.i + 1); }
+  else if (b.classList.contains("more")) openMenu(b, id);
+});
+editor.addEventListener("keydown", e => {
+  const t = e.target;
+  if (!t.classList.contains("txt") || e.isComposing || e.keyCode === 229) return;
+  const r = findLoc(t.closest(".item").dataset.id);
+  if (!r) return;
+  if (e.key === "Enter") { e.preventDefault(); insertAt(r.seq, r.i + 1); }
+  else if (e.key === "Backspace" && t.value === "" && r.s.kind !== "ask") { e.preventDefault(); removeStep(r.s.id); }
+});
+
+function openMenu(btn, id) {
+  menuFor = id;
+  menu.hidden = false;
+  const b = btn.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(window.scrollX + b.right - menu.offsetWidth, window.scrollX + document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${window.scrollY + b.bottom + 4}px`;
+  menu.querySelector("button").focus();
+}
+function closeMenu() { menu.hidden = true; menuFor = null; }
+menu.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || !menuFor) return;
+  const id = menuFor, m = b.dataset.m;
+  closeMenu();
+  if (m === "before") { const r = findLoc(id); insertAt(r.seq, r.i); }
+  else if (m === "up") moveStep(id, -1);
+  else if (m === "down") moveStep(id, 1);
+  else if (m === "del") removeStep(id);
+});
+document.addEventListener("mousedown", e => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest(".more")) closeMenu(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) closeMenu(); });
+
+// ---------- 2. 図を確かめる ----------
+function redraw() {
+  state = buildLayout(doc);
+  $("paper").innerHTML = state.empty ? `<div class="none">左に手順を書くと、ここに図が出ます。</div>` : svgOf(state);
+  $("msgs").innerHTML = state.msgs.map(m => `<li>${esc(m)}</li>`).join("");
+  $("paperName").textContent = state.empty ? "" : `用紙：${state.paper}（自動）`;
+}
+$("paper").addEventListener("click", e => {
+  const g = e.target.closest(".nd");
+  if (g) focusStep(g.dataset.id, true);
+});
+
+// ---------- 3. 保存 ----------
+async function saveFile(name, blob) {
+  if (window.claude && typeof window.claude.use === "function") {
+    const dl = await window.claude.use("downloads");
+    if (dl) {
+      try { await dl.save({ filename: name, data: blob }); return true; }
+      catch (e) { if (e && e.code === "declined") return false; throw e; }
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  return true;
+}
+const pptxBytes = () => zipBytes(pptxParts(state));
+async function savePptx() {
+  if (!state || state.empty) { toast("先に「1 流れを書く」に手順を書いてください。"); return; }
+  const blob = new Blob([pptxBytes()], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
+  const name = (clean(doc.title) || "はい・いいえフローチャート").replace(/[\\/:*?"<>|]/g, "_").slice(0, 60) + ".pptx";
+  try {
+    if (await saveFile(name, blob)) toast("保存しました。PowerPoint で開くと、四角や矢印をそのまま直せます。");
+  } catch (e) {
+    toast("保存できませんでした。もう一度押してみてください。");
+  }
+}
+$("btnSave").addEventListener("click", savePptx);
+$("title").addEventListener("input", e => { doc.title = e.target.value; changed(false); });
+
+let toastTimer = 0;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+
+function setDoc(d) {
+  doc = d;
+  $("title").value = doc.title;
+  saveLocal();
+  renderEditor();
+  redraw();
+}
+$("btnSample").addEventListener("click", () => {
+  if (confirm("いま書いてある流れを消して、見本を入れます。よろしいですか？")) setDoc(sampleDoc());
+});
+$("btnClear").addEventListener("click", () => {
+  if (confirm("いま書いてある流れを消して、白紙にします。よろしいですか？")) { setDoc(blankDoc()); focusStep(doc.steps[1].id); }
+});
+
+// 確かめ用（画面には出ない）
+window.flowTool = { setDoc: d => setDoc(normalize(d)), getDoc: () => doc, layout: () => state, pptxBytes, sampleDoc, mk };
+
+setDoc(loadLocal() || sampleDoc());
+</script>
