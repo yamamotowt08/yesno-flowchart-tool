@@ -5,6 +5,15 @@
 ファイルで使うときは、[リリース](https://github.com/yamamotowt08/yesno-flowchart-tool/releases/latest) の `yesno-flowchart-tool.html`（または `はい・いいえフローチャート作成ツール.html`）を Edge か Chrome で開きます。インターネットにつながっていなくても動きます。
 書いた内容はそのパソコンの中だけで使い、どこにも送りません。
 
+## EXE 版（Windows のアプリ）
+
+[リリース](https://github.com/yamamotowt08/yesno-flowchart-tool/releases/latest) の `YesNoFlowTool.zip` をダウンロードして展開し、`はい・いいえフローチャート作成ツール.exe` をダブルクリックします。
+
+- EXE 1 つで動きます（共有フォルダに置いたままでも使えます）。作業用のファイルは各自のパソコンの `%LOCALAPPDATA%\YesNoFlowTool` に作ります
+- 「PowerPoint に保存」を押すと、Windows の保存の画面が出るので、場所と名前を選んで保存します
+- Windows 10・11 に入っている .NET Framework 4.8 と Microsoft Edge WebView2 ランタイムで動きます
+- ZIP の中には、同じ中身の HTML 版と、部品の利用条件（THIRD_PARTY_LICENSES.txt）も入っています
+
 ## 使い方
 
 1. **流れを書く**：上から順に 1 つずつ書きます（Enter で次の行が増えます）。
@@ -22,5 +31,13 @@
 ```
 python3 tools/build.py
 ```
+
+EXE も作るとき（.NET SDK 8 が必要）：
+
+```
+PATH=$HOME/.dotnet:$PATH python3 tools/build_app.py
+```
+
+`dist/はい・いいえフローチャート作成ツール.exe` と、配る `dist/YesNoFlowTool.zip` ができます。EXE は `app/`（.NET Framework 4.8 + WebView2）で、ツール本体の HTML と WebView2 の DLL を中に入れています。
 
 `web/app.html` が元です。PowerPoint のひな形（python-pptx の標準テンプレート）を埋め込んで、`はい・いいえフローチャート作成ツール.html`・`index.html`（公開ページ）・`dist/yesno-flowchart-tool.html`（リリース用）を作ります。
